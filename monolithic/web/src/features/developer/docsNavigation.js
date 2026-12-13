@@ -12,6 +12,7 @@ export const docsNavigation = [
     items: [
       { label: 'Upload files', to: '/developer/guides/upload-files' },
       { label: 'File delivery', to: '/developer/guides/file-delivery' },
+      { label: 'Video streaming', to: '/developer/guides/video-streaming' },
     ],
   },
   {

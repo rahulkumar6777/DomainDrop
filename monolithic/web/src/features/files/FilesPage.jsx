@@ -19,6 +19,9 @@ import {
 } from './fileBrowser.js'
 import { filesApi } from './files.api.js'
 import { uploadFile } from './uploadFile.js'
+import VideoPreview from './VideoPreview.jsx'
+import { createPlaybackKey } from './playbackProof.js'
+import './video.css'
 
 function FilesPage() {
   const { apiRequest } = useAuth()
@@ -39,6 +42,36 @@ function FilesPage() {
   const [uploadError, setUploadError] = useState('')
   const [busyId, setBusyId] = useState('')
   const [pendingDelete, setPendingDelete] = useState(null)
+  const [preview, setPreview] = useState(null)
+  const processingIds = files
+    .filter((file) => ['queued', 'processing'].includes(file.video?.status))
+    .map((file) => file.id)
+    .join(',')
+
+  useEffect(() => {
+    if (!processingIds) return
+    let stopped = false
+    let timer
+    const poll = async () => {
+      try {
+        const result = await filesApi.list(apiRequest, { limit: 100 })
+        if (!stopped) {
+          const updates = new Map(result.files.map((file) => [file.id, file.video]))
+          setFiles((current) => current.map((file) => (
+            updates.get(file.id) ? { ...file, video: updates.get(file.id) } : file
+          )))
+        }
+      } catch (requestError) {
+        if (!stopped) setError(requestError.message)
+      }
+      if (!stopped) timer = window.setTimeout(poll, 3000)
+    }
+    timer = window.setTimeout(poll, 3000)
+    return () => {
+      stopped = true
+      window.clearTimeout(timer)
+    }
+  }, [apiRequest, processingIds])
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -151,6 +184,12 @@ function FilesPage() {
     event.preventDefault()
     if (!selectedFile) return setUploadError('Choose a file to upload')
 
+    const form = new FormData(event.currentTarget)
+    const visibility = form.get('visibility')
+    const video = visibility ? {
+      visibility,
+      resolutions: [144, 240, 360, 480, 720, 1080].filter((height) => height <= Number(form.get('resolution'))),
+    } : undefined
     const controller = new AbortController()
     uploadController.current = controller
     setUploading(true)
@@ -159,12 +198,14 @@ function FilesPage() {
       await uploadFile({
         apiRequest,
         file: selectedFile,
+        video,
         spaceId: uploadSpace,
         path: uploadPath,
         onProgress: setUploadProgress,
         signal: controller.signal,
       })
       await load()
+      if (video) navigateToLocation(uploadSpace, getParentDirectory(uploadPath))
       resetUpload()
     } catch (requestError) {
       if (requestError.name !== 'AbortError') setUploadError(requestError.message)
@@ -174,9 +215,26 @@ function FilesPage() {
     }
   }
 
-  const handleDownload = async (file) => {
+  const handleFileAction = async (file) => {
     setBusyId(file.id)
     try {
+      if (file.video?.status === 'failed') {
+        await apiRequest(`/v1/videos/${file.id}/retry`, { method: 'POST' })
+        await load()
+        return
+      }
+      if (file.video) {
+        const key = file.video.visibility === 'private' ? await createPlaybackKey() : null
+        const { playback } = await apiRequest(`/v1/videos/${file.id}/playback`, {
+          method: 'POST',
+          body: {
+            publicKey: key?.publicKey,
+            expiresIn: Math.min(86400, Math.ceil(file.video.duration) + 900),
+          },
+        })
+        setPreview({ file, playback, privateKey: key?.privateKey })
+        return
+      }
       const result = await filesApi.createDownload(apiRequest, file.id)
       const link = document.createElement('a')
       link.href = result.download.url
@@ -252,7 +310,7 @@ function FilesPage() {
             files={visibleFiles}
             busyId={busyId}
             onOpenFolder={(path) => navigateToLocation(activeSpace.id, path)}
-            onDownload={handleDownload}
+            onAction={handleFileAction}
             onDelete={setPendingDelete}
           />
         ) : (
@@ -304,6 +362,8 @@ function FilesPage() {
           onClose={closeUpload}
         />
       )}
+
+      {preview && <VideoPreview {...preview} onClose={() => setPreview(null)} />}
 
       {pendingDelete && (
         <ConfirmDialog

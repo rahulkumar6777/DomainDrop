@@ -74,13 +74,14 @@ async function uploadPartBatch(parts, file, partSize, loadedParts, onProgress, s
   return parts.map(({ partNumber, etag }) => ({ partNumber, etag }))
 }
 
-export async function uploadFile({ apiRequest, file, spaceId, path, onProgress, signal }) {
+export async function uploadFile({ apiRequest, file, spaceId, path, video, onProgress, signal }) {
   const ticket = await apiRequest('/v1/files/upload-url', {
     method: 'POST',
     body: {
       spaceId,
       path,
       size: file.size,
+      video,
       mimeType: file.type || 'application/octet-stream',
     },
   })

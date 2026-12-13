@@ -19,6 +19,7 @@ import LanguageExamplePage from './features/developer/pages/LanguageExamplePage.
 import NodeSdkPage from './features/developer/pages/NodeSdkPage.jsx'
 import QuickstartPage from './features/developer/pages/QuickstartPage.jsx'
 import UploadGuidePage from './features/developer/pages/UploadGuidePage.jsx'
+import VideoGuidePage from './features/developer/pages/VideoGuidePage.jsx'
 import {
   ForgotPasswordPage,
   LoginPage,
@@ -79,6 +80,7 @@ function App() {
               <Route path="authentication" element={<AuthenticationPage />} />
               <Route path="guides/upload-files" element={<UploadGuidePage />} />
               <Route path="guides/file-delivery" element={<DeliveryGuidePage />} />
+              <Route path="guides/video-streaming" element={<VideoGuidePage />} />
               <Route path="api/auth" element={<ApiReferencePage group="auth" />} />
               <Route path="api/spaces" element={<ApiReferencePage group="spaces" />} />
               <Route path="api/files" element={<ApiReferencePage group="files" />} />

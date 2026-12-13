@@ -39,6 +39,23 @@ function UploadFileDialog({
         <label htmlFor="upload-path">Object path</label>
         <input id="upload-path" value={path} onChange={onPathChange} placeholder="images/avatar.png" required disabled={uploading} />
 
+        {selectedFile?.type.startsWith('video/') && (
+          <fieldset className="video-options" disabled={uploading}>
+            <legend>Video streaming</legend>
+            <select name="visibility" aria-label="Streaming access" defaultValue="">
+              <option value="">Store original only</option>
+              <option value="private">Private HLS · signed playback</option>
+              <option value="public">Public HLS · anyone with the link</option>
+            </select>
+            <label htmlFor="resolution">Maximum HLS quality</label>
+            <select name="resolution" id="resolution" defaultValue="720">
+              {[144, 240, 360, 480, 720, 1080].map((height) => (
+                <option value={height} key={height}>{height}p</option>
+              ))}
+            </select>
+          </fieldset>
+        )}
+
         {uploading && (
           <div className="upload-progress" aria-live="polite">
             <div><span>Uploading to MinIO</span><strong>{progress}%</strong></div>

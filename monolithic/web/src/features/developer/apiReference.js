@@ -118,7 +118,7 @@ export const apiReference = {
     endpoints: [
       {
         method: 'POST', path: '/api/v1/files/upload-url', scope: 'files:write', summary: 'Create an upload plan',
-        description: 'Reserves quota and returns either one signed PUT URL or a multipart plan.',
+        description: 'Reserves quota and returns a signed PUT URL or multipart plan. For video uploads set mimeType to video/mp4 and include video with visibility (private or public) and resolutions such as [144, 240, 360, 720]. Completing the upload queues encrypted HLS processing.',
         request: json({ spaceId: '66c4...713', path: 'reports/august.pdf', size: 24831, mimeType: 'application/pdf' }),
         response: json({ success: true, file: { id: '66c4...a91', status: 'pending' }, upload: { type: 'single', method: 'PUT', url: '<SIGNED_MINIO_URL>', headers: { 'Content-Type': 'application/pdf' }, partNumber: 1 } }),
       },
@@ -141,8 +141,19 @@ export const apiReference = {
       },
       {
         method: 'GET', path: '/api/v1/files/:fileId', scope: 'files:read', summary: 'Get file metadata',
-        description: 'Returns metadata for one owned file. Object bytes are delivered by MinIO, not this route.',
+        description: 'For HLS uploads, poll file.video.status and file.video.progress (0–100). The file can be ready while encoding is still in progress.',
         response: fileResponse,
+      },
+      {
+        method: 'POST', path: '/api/v1/videos/:fileId/playback', scope: 'files:read', summary: 'Create an HLS playback link',
+        description: 'After verifying enrollment, forward the browser’s Base64 raw P-256 public key for private sessions (60–86400 seconds). Append playback.path to the base ending in /api. Use the Video streaming guide helper to send a single-use X-Playback-Proof on each GET within 10 seconds. Public videos omit publicKey and have no expiry.',
+        request: json({ expiresIn: 900, publicKey: '<BASE64_PUBLIC_KEY>' }),
+        response: json({ success: true, playback: { path: '/v1/videos/<id>/hls/<token>/master.m3u8', serverTime: 1800000000000, expiresAt: new Date(1800000900000).toISOString() } }),
+      },
+      {
+        method: 'POST', path: '/api/v1/videos/:fileId/retry', scope: 'files:write', summary: 'Retry a failed HLS job',
+        description: 'Queues another attempt using the original upload and quality settings.',
+        response: json({ success: true }),
       },
       {
         method: 'POST', path: '/api/v1/files/:fileId/signed-url', scope: 'files:read', summary: 'Create a delivery URL',

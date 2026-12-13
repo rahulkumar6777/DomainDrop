@@ -1,8 +1,8 @@
-import { ChevronRight, Download, Folder, LoaderCircle, Trash2 } from 'lucide-react'
+import { ChevronRight, Download, Folder, LoaderCircle, Play, RotateCw, Trash2 } from 'lucide-react'
 import { formatBytes, formatDate } from '../../lib/formatters.js'
 import FileKindIcon from './FileKindIcon.jsx'
 
-function FileBrowserTable({ folders, files, busyId, onOpenFolder, onDownload, onDelete }) {
+function FileBrowserTable({ folders, files, busyId, onOpenFolder, onAction, onDelete }) {
   return (
     <div className="storage-browser directory-browser">
       <div className="directory-browser-head" aria-hidden="true">
@@ -39,16 +39,29 @@ function FileBrowserTable({ folders, files, busyId, onOpenFolder, onDownload, on
             <span className="file-kind"><FileKindIcon mimeType={file.mimeType} /></span>
             <span className="browser-name-copy">
               <strong>{file.originalName}</strong>
-              <small>{file.mimeType}</small>
+              <small title={file.video?.error}>
+                {file.video ? `HLS · ${file.video.visibility} · ${file.video.status} ${file.video.progress}%` : file.mimeType}
+              </small>
+              {file.video?.status === 'processing' && <progress aria-label="Encoding" max="100" value={file.video.progress} />}
             </span>
           </div>
-          <span>File</span>
+          <span>{file.video ? 'HLS' : 'File'}</span>
           <span>{formatBytes(file.size)}</span>
           <span>{formatDate(file.uploadedAt || file.createdAt)}</span>
-          <span><span className={`status-dot ${file.status}`}>{file.status}</span></span>
+          <span><span className={`status-dot ${file.video?.status || file.status}`}>{file.video?.status || file.status}</span></span>
           <div className="row-actions">
-            {file.status === 'ready' && (
-              <button className="icon-button" type="button" onClick={() => onDownload(file)} disabled={busyId === file.id} aria-label={`Open ${file.originalName}`} title="Open file">
+            {file.video?.status === 'failed' && (
+              <button className="icon-button" type="button" onClick={() => onAction(file)} disabled={busyId === file.id} aria-label="Retry processing" title="Retry processing">
+                <RotateCw size={16} />
+              </button>
+            )}
+            {file.video?.status === 'ready' && (
+              <button className="icon-button" type="button" onClick={() => onAction(file)} disabled={busyId === file.id} aria-label="Preview video" title="Preview video">
+                <Play size={16} />
+              </button>
+            )}
+            {!file.video && file.status === 'ready' && (
+              <button className="icon-button" type="button" onClick={() => onAction(file)} disabled={busyId === file.id} aria-label={`Open ${file.originalName}`} title="Open file">
                 <Download size={16} />
               </button>
             )}
