@@ -1,7 +1,7 @@
 import { Storage } from "../../../models/storage.model.js";
 import { AppError } from "../../../utils/errors/AppError.js";
-import { updateBucketCors } from "../../../utils/minio/updateBucketCors.js";
 import { normalizeUserStorageCorsConfiguration } from "../../../utils/storage/corsConfiguration.js";
+import { applyStorageCors } from "./applyStorageCors.js";
 import { storageCorsResponse } from "./storageCorsResponse.js";
 
 
@@ -51,20 +51,7 @@ export const updateStorageCors = async (req) => {
     }
 
     try {
-        const appliedConfiguration = await updateBucketCors(storage.bucket.name, configuration);
-        const appliedAt = new Date();
-
-        await Storage.updateOne(
-            { _id: storage._id, "cors.status": "pending" },
-            {
-                $set: {
-                    "cors.appliedConfiguration": appliedConfiguration,
-                    "cors.status": "applied",
-                    "cors.appliedAt": appliedAt,
-                    "cors.lastError": null,
-                },
-            },
-        );
+        const { appliedConfiguration, appliedAt } = await applyStorageCors(storage, configuration);
 
         return storageCorsResponse({
             configuration,
@@ -72,17 +59,7 @@ export const updateStorageCors = async (req) => {
             status: "applied",
             appliedAt,
         });
-    } catch (error) {
-        await Storage.updateOne(
-            { _id: storage._id, "cors.status": "pending" },
-            {
-                $set: {
-                    "cors.status": "error",
-                    "cors.lastError": String(error.message || "CORS update failed").slice(0, 500),
-                },
-            },
-        );
-
+    } catch {
         throw new AppError("Unable to update bucket CORS", 502);
     }
 };
