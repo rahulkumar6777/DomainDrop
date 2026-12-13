@@ -108,6 +108,7 @@ jobs:
           MINIO_ACCESS_KEY: ${{ secrets.MINIO_ACCESS_KEY }}
           MINIO_SECRET_KEY: ${{ secrets.MINIO_SECRET_KEY }}
           VIDEO_BUCKET: ${{ secrets.VIDEO_BUCKET }}
+          VIDEO_QUEUE: ${{ secrets.VIDEO_QUEUE || 'domaindrop.video.hls.prod' }}
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
@@ -115,5 +116,5 @@ jobs:
           port: ${{ secrets.VPS_PORT || '22' }}
           fingerprint: ${{ vars.VPS_FINGERPRINT }}
           command_timeout: 15m
-          envs: IMAGE,GHCR_USER,GHCR_TOKEN,MONGODB_URI,RABBITMQ_URL,MINIO_ENDPOINT,MINIO_PORT,MINIO_ACCESS_KEY,MINIO_SECRET_KEY,VIDEO_BUCKET
+          envs: IMAGE,GHCR_USER,GHCR_TOKEN,MONGODB_URI,RABBITMQ_URL,MINIO_ENDPOINT,MINIO_PORT,MINIO_ACCESS_KEY,MINIO_SECRET_KEY,VIDEO_BUCKET,VIDEO_QUEUE
           script_path: video-worker/deploy.sh
