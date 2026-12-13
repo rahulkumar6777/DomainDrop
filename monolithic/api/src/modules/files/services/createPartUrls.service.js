@@ -1,4 +1,5 @@
 import minioClient from "../../../utils/minio/minio.js";
+import { fileLocation } from "../../videos/videoStorage.js";
 import { File } from "../../../models/file.model.js";
 import { Storage } from "../../../models/storage.model.js";
 import { AppError } from "../../../utils/errors/AppError.js";
@@ -15,7 +16,7 @@ export const createPartUrls = async (req) => {
         ownerId: userId,
         status: "pending",
     })
-        .select("objectKey uploadType multipartUploadId partCount uploadExpiresAt")
+        .select("objectKey uploadType multipartUploadId partCount uploadExpiresAt video")
         .lean();
 
     if (!file) {
@@ -49,6 +50,7 @@ export const createPartUrls = async (req) => {
         throw new AppError("Storage is not active", 409);
     }
 
+    const { bucket, key } = fileLocation(file, storage);
     const expiresIn = Math.min(PART_URL_EXPIRY_SECONDS, remainingSeconds);
     const parts = await Promise.all(
         partNumbers.map(async (partNumber) => ({
@@ -56,8 +58,8 @@ export const createPartUrls = async (req) => {
             method: "PUT",
             url: await minioClient.presignedUrl(
                 "PUT",
-                storage.bucket.name,
-                file.objectKey,
+                bucket,
+                key,
                 expiresIn,
                 {
                     partNumber: String(partNumber),

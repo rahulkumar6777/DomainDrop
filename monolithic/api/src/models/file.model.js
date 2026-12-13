@@ -86,6 +86,23 @@ const fileSchema = new mongoose.Schema(
             default: "pending",
             required: true,
         },
+        video: {
+            type: new mongoose.Schema({
+                visibility: { type: String, enum: ["public", "private"], default: "private" },
+                resolutions: [Number],
+                status: {
+                    type: String,
+                    enum: ["waiting", "queued", "processing", "ready", "failed"],
+                    default: "waiting",
+                },
+                progress: { type: Number, default: 0 },
+                duration: Number,
+                outputBytes: Number,
+                error: String,
+                retryAt: Date,
+                attempt: String,
+            }, { _id: false }),
+        },
         uploadType: {
             type: String,
             enum: ["single", "multipart"],
@@ -160,5 +177,6 @@ fileSchema.index({ ownerId: 1, spaceId: 1, createdAt: -1 });
 fileSchema.index({ ownerId: 1, status: 1, createdAt: -1 });
 fileSchema.index({ status: 1, uploadExpiresAt: 1 });
 fileSchema.index({ status: 1, deletionLeaseUntil: 1 });
+fileSchema.index({ "video.status": 1, "video.retryAt": 1 }, { sparse: true });
 
 export const File = mongoose.models.File || mongoose.model("File", fileSchema);

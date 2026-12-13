@@ -16,11 +16,15 @@ export const createSignedUrl = async (req) => {
         ownerId: userId,
         status: "ready",
     })
-        .select("objectKey")
+        .select("objectKey video")
         .lean();
 
     if (!file) {
         throw new AppError("Ready file not found", 404);
+    }
+
+    if (file.video) {
+        throw new AppError("Use the video playback endpoint for streaming videos", 403);
     }
 
     const storage = await Storage.findOne({ userId, status: "active" })

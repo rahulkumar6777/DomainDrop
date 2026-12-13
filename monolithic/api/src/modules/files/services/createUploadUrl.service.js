@@ -1,4 +1,5 @@
 import minioClient from "../../../utils/minio/minio.js";
+import { fileLocation, getVideoOptions } from "../../videos/videoStorage.js";
 import { File } from "../../../models/file.model.js";
 import { Space } from "../../../models/space.model.js";
 import { AppError } from "../../../utils/errors/AppError.js";
@@ -41,6 +42,7 @@ export const createUploadUrl = async (req) => {
     } catch (error) {
         throw new AppError(error.message, 413);
     }
+    const video = getVideoOptions(req.body);
     const storage = await reserveFileQuota(userId, req.body.size);
     let file;
     let multipartUploadId = null;
@@ -54,6 +56,7 @@ export const createUploadUrl = async (req) => {
             size: req.body.size,
             spaceId: space._id,
             ownerId: userId,
+            video,
             uploadType: uploadPlan.type,
             partSize: uploadPlan.partSize,
             partCount: uploadPlan.partCount,
@@ -69,10 +72,11 @@ export const createUploadUrl = async (req) => {
         throw error;
     }
 
+    const { bucket, key } = fileLocation(file, storage);
     try {
         multipartUploadId = await minioClient.initiateNewMultipartUpload(
-            storage.bucket.name,
-            objectKey,
+            bucket,
+            key,
             { "Content-Type": file.mimeType },
         );
 
@@ -101,8 +105,8 @@ export const createUploadUrl = async (req) => {
 
         const url = await minioClient.presignedUrl(
             "PUT",
-            storage.bucket.name,
-            objectKey,
+            bucket,
+            key,
             uploadPlan.expiresIn,
             {
                 partNumber: "1",
@@ -129,8 +133,8 @@ export const createUploadUrl = async (req) => {
         if (multipartUploadId) {
             try {
                 await minioClient.abortMultipartUpload(
-                    storage.bucket.name,
-                    objectKey,
+                    bucket,
+                    key,
                     multipartUploadId,
                 );
             } catch (_abortError) {

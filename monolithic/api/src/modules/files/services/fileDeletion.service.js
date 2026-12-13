@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import minioClient from "../../../utils/minio/minio.js";
+import { deleteVideoObjects, fileLocation } from "../../videos/videoStorage.js";
 import { File } from "../../../models/file.model.js";
 import { Storage } from "../../../models/storage.model.js";
 import { AppError } from "../../../utils/errors/AppError.js";
@@ -129,12 +130,13 @@ export const claimExpiredFileDeletion = async () => {
     ).select("+deletionLeaseId +deletionLeaseUntil");
 };
 
-const removeMinioData = async (bucketName, file) => {
+const removeMinioData = async (storage, file) => {
+    const { bucket, key } = fileLocation(file, storage);
     if (file.deletionFromStatus === "pending" && file.multipartUploadId) {
         try {
             await minioClient.abortMultipartUpload(
-                bucketName,
-                file.objectKey,
+                bucket,
+                key,
                 file.multipartUploadId,
             );
         } catch (error) {
@@ -144,7 +146,8 @@ const removeMinioData = async (bucketName, file) => {
         }
     }
 
-    await minioClient.removeObject(bucketName, file.objectKey);
+    if (file.video) return deleteVideoObjects(file._id);
+    await minioClient.removeObject(bucket, key);
 };
 
 export const finalizeFileDeletion = async (file) => {
@@ -158,7 +161,7 @@ export const finalizeFileDeletion = async (file) => {
     }
 
     try {
-        await removeMinioData(storage.bucket.name, file);
+        await removeMinioData(storage, file);
 
         const deleteEventId = `file-delete:${file._id}`;
         const completeEventId = `file-complete:${file._id}`;

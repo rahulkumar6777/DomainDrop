@@ -23,7 +23,7 @@ export const getFiles = async (req) => {
 
     const limit = req.query.limit || 50;
     const files = await File.find(filter)
-        .select("_id spaceId relativePath objectKey originalName mimeType size status uploadType partSize partCount etag uploadedAt uploadExpiresAt createdAt updatedAt")
+        .select("_id spaceId relativePath objectKey originalName mimeType size status uploadType partSize partCount etag uploadedAt uploadExpiresAt createdAt updatedAt video")
         .sort({ createdAt: -1 })
         .limit(limit)
         .lean();

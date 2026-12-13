@@ -1,4 +1,6 @@
 import minioClient from "../../../utils/minio/minio.js";
+import { fileLocation } from "../../videos/videoStorage.js";
+import { publishVideos } from "../../videos/videoQueue.js";
 import { File } from "../../../models/file.model.js";
 import { Storage } from "../../../models/storage.model.js";
 import { AppError } from "../../../utils/errors/AppError.js";
@@ -69,6 +71,7 @@ export const completeUpload = async (req) => {
         throw new AppError("Upload URL expired", 410);
     }
 
+    const { bucket, key } = fileLocation(file, storage);
     let objectStat = null;
 
     if (!file.multipartUploadId) {
@@ -76,7 +79,7 @@ export const completeUpload = async (req) => {
     }
 
     try {
-        objectStat = await minioClient.statObject(storage.bucket.name, file.objectKey);
+        objectStat = await minioClient.statObject(bucket, key);
     } catch (_error) {
     }
 
@@ -85,14 +88,14 @@ export const completeUpload = async (req) => {
 
         try {
             await minioClient.completeMultipartUpload(
-                storage.bucket.name,
-                file.objectKey,
+                bucket,
+                key,
                 file.multipartUploadId,
                 completedParts,
             );
             objectStat = await minioClient.statObject(
-                storage.bucket.name,
-                file.objectKey,
+                bucket,
+                key,
             );
         } catch (_error) {
             throw new AppError("Upload could not be completed", 409);
@@ -112,6 +115,7 @@ export const completeUpload = async (req) => {
         {
             $set: {
                 status: "ready",
+                ...(file.video && { "video.status": "queued", "video.retryAt": new Date() }),
                 etag: objectStat.etag || null,
                 uploadedAt: new Date(),
                 uploadExpiresAt: null,
@@ -132,5 +136,6 @@ export const completeUpload = async (req) => {
     }
 
     await clearQuotaEventQuietly(userId, quotaEventId);
+    if (completedFile.video) void publishVideos();
     return formatFile(completedFile);
 };

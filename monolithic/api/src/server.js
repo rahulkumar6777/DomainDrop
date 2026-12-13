@@ -14,6 +14,11 @@ app.use(express.urlencoded({ extended: true }));
 // cors
 import cors from 'cors';
 import { corsOption } from "./utils/security/cors.js";
+app.options('/api/v1/videos/:fileId/hls/:token/:asset', cors({
+    methods: ['GET'],
+    allowedHeaders: ['X-Playback-Proof', 'Range'],
+    maxAge: 600,
+}));
 app.use(cors(corsOption));
 
 

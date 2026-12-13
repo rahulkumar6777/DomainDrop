@@ -9,7 +9,7 @@ export const getFile = async (req) => {
     }
 
     const file = await File.findOne({ _id: req.params.fileId, ownerId: userId })
-        .select("_id spaceId relativePath objectKey originalName mimeType size status uploadType partSize partCount etag uploadedAt uploadExpiresAt createdAt updatedAt")
+        .select("_id spaceId relativePath objectKey originalName mimeType size status uploadType partSize partCount etag uploadedAt uploadExpiresAt createdAt updatedAt video")
         .lean();
 
     if (!file) {

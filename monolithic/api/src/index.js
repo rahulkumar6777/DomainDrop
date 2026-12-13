@@ -1,6 +1,7 @@
 import { connectDb } from "./config/db/mongodb.js";
 import { connectRedis } from "./config/redis/redis.js";
 import app from "./server.js";
+import { startVideoQueue } from "./modules/videos/videoQueue.js";
 import { envs } from "./lib/env.js";
 import { syncBucketCors } from "./startup/syncBucketCors.js";
 import { returnError } from "./utils/errors/sendError.js";
@@ -36,6 +37,7 @@ const startServer = async () => {
     } catch (error) {
         console.error("[storage] Startup bucket CORS sync could not finish", error.message);
     }
+    await startVideoQueue();
     startExpiredUploadsWorker();
     startApiKeyUsageWorker();
     await import("./workers/index.js")
