@@ -1,0 +1,17 @@
+{
+  "name": "domaindrop-video-worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/index.js"
+  },
+  "dependencies": {
+    "@ffmpeg-installer/ffmpeg": "^1.1.0",
+    "@ffprobe-installer/ffprobe": "^2.1.2",
+    "amqp-connection-manager": "^4.1.15",
+    "amqplib": "^0.10.9",
+    "dotenv": "^17.4.2",
+    "minio": "^8.0.7",
+    "mongodb": "^7.10.0"
+  }
+}
