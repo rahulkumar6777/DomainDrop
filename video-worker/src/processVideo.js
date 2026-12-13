@@ -24,7 +24,15 @@ export const processVideo = async (files, client, bucket, id) => {
         } },
     );
     if (!file) {
-        console.warn("[videos] No queued file found for", id.toString(), "in", files.dbName);
+        const current = await files.findOne(
+            { _id: id },
+            { projection: { status: 1, "video.status": 1 } },
+        );
+        if (!current) {
+            console.warn(`[videos] Missing file ${id} in ${files.dbName}.files`);
+            return "missing";
+        }
+        console.log(`[videos] Skipping ${id}: file=${current.status}, video=${current.video?.status}`);
         return;
     }
     console.log("[videos] Processing", id.toString());

@@ -4,7 +4,7 @@ bash -se <<'DEPLOY_WORKER'
 set -euo pipefail
 
 image=${IMAGE:?Missing worker image}
-for name in GHCR_USER GHCR_TOKEN MONGODB_URI RABBITMQ_URL MINIO_ENDPOINT MINIO_PORT MINIO_ACCESS_KEY MINIO_SECRET_KEY VIDEO_BUCKET; do
+for name in GHCR_USER GHCR_TOKEN MONGODB_URI RABBITMQ_URL MINIO_ENDPOINT MINIO_PORT MINIO_ACCESS_KEY MINIO_SECRET_KEY VIDEO_BUCKET VIDEO_QUEUE; do
   if [[ -z "${!name:-}" ]]; then
     echo "Missing deployment variable: $name" >&2
     exit 1
@@ -33,7 +33,7 @@ rollback() {
 }
 
 docker run -d --name "$candidate" \
-  --env MONGODB_URI --env RABBITMQ_URL --env VIDEO_BUCKET \
+  --env MONGODB_URI --env RABBITMQ_URL --env VIDEO_BUCKET --env VIDEO_QUEUE \
   --env MINIO_ENDPOINT --env MINIO_PORT --env MINIO_ACCESS_KEY --env MINIO_SECRET_KEY \
   --log-opt max-size=10m --log-opt max-file=3 "$image"
 trap rollback EXIT
@@ -43,7 +43,7 @@ for attempt in {1..45}; do
     echo 'Video worker exited during startup' >&2
     exit 1
   fi
-  if docker logs "$candidate" 2>&1 | grep -F '[videos] Listening on domaindrop.video.hls,' > /dev/null; then
+  if docker logs "$candidate" 2>&1 | grep -F "[videos] Listening on $VIDEO_QUEUE," > /dev/null; then
     docker update --restart unless-stopped "$candidate" > /dev/null
     if docker container inspect "$worker" > /dev/null 2>&1; then
       docker rename "$worker" "$previous"

@@ -21,7 +21,9 @@ const client = new Client({
 const mongo = new MongoClient(env.MONGODB_URI, { authSource: "admin" });
 await mongo.connect();
 const files = mongo.db().collection("files");
-const queue = "domaindrop.video.hls";
+const queue = env.VIDEO_QUEUE?.trim() || (
+    env.NODE_ENV === "production" ? "domaindrop.video.hls.prod" : "domaindrop.video.hls.dev"
+);
 const connection = connect([env.RABBITMQ_URL]);
 connection.on("connectFailed", ({ err }) => console.error("[videos] RabbitMQ", err.message));
 
@@ -33,7 +35,23 @@ const consumer = connection.createChannel({
             if (!message) return;
             try {
                 const id = message.content.toString();
-                if (ObjectId.isValid(id)) await processVideo(files, client, env.VIDEO_BUCKET, new ObjectId(id));
+                const database = message.properties.headers?.database;
+                if (database && database !== files.dbName) {
+                    console.error(`[videos] Queue ${queue} received a job for ${database}, worker uses ${files.dbName}`);
+                    channel.reject(message, false);
+                    return;
+                }
+                if (!ObjectId.isValid(id)) {
+                    console.warn("[videos] Invalid file ID");
+                    channel.reject(message, false);
+                    return;
+                }
+                const result = await processVideo(files, client, env.VIDEO_BUCKET, new ObjectId(id));
+                if (result === "missing") {
+                    // The publishing API retries unclaimed records without a hot requeue loop.
+                    channel.reject(message, false);
+                    return;
+                }
                 channel.ack(message);
             } catch (error) {
                 // The API recovers expired claims even if RabbitMQ drops this connection.

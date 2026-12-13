@@ -1,12 +1,13 @@
 # DomainDrop video streaming
 
-The API reserves the source file quota and signs the browser upload. Once MinIO confirms the file size, the API records a queued job on the file and publishes its ID to the durable RabbitMQ queue `domaindrop.video.hls`. The worker runs separately and needs no API imports. Each worker processes one job at a time.
+The API reserves the source file quota and signs the browser upload. Once MinIO confirms the file size, the API records a queued job on the file and publishes its ID to the environment's durable RabbitMQ queue. Each worker processes one job at a time.
 
 ## Configuration
 
 For local development, set these in both `monolithic/api/.env` and `video-worker/.env`.
 
 - `RABBITMQ_URL` points to the same RabbitMQ virtual host. Use an AMQP or AMQPS connection URI.
+- `VIDEO_QUEUE` must match on the API and its workers. The default is `domaindrop.video.hls.prod` for `NODE_ENV=production` and `domaindrop.video.hls.dev` otherwise. Docker defaults to production. Use a unique queue per database or deployment sharing a broker.
 - `VIDEO_BUCKET` names a dedicated private bucket, for example `domaindrop-video`. The API creates it and applies private access and dashboard CORS at startup. Use a new name and keep it stable.
 - `MONGODB_URI` includes the same database name as the API. The worker reads and updates the files collection.
 - `MINIO_ENDPOINT`, `MINIO_PORT`, `MINIO_ACCESS_KEY` and `MINIO_SECRET_KEY` connect to MinIO over HTTPS. Worker credentials need access only to the video bucket.
@@ -29,6 +30,12 @@ The [worker workflow](../.github/workflows/video-worker.yml) builds a Linux amd6
 GitHub Actions publishes the tested image to `ghcr.io/<owner>/<repo>-video-worker` and passes its immutable digest to `appleboy/ssh-action`. The deployment job uses its own read-only package token to pull the image. GitHub supplies both job tokens automatically. The repository needs permission to publish packages and read the worker package.
 
 The new container has 90 seconds to register its RabbitMQ consumer. If startup fails, the existing worker keeps running. Both workers can consume briefly during handover. An interrupted encoding job can restart from its source after the MongoDB lease expires. Inspect the running worker with `docker logs --tail 50 video-worker`.
+
+### Migrating from the shared queue
+
+Deploy both the API and worker. Set `VIDEO_QUEUE=domaindrop.video.hls.prod` on the production API. GitHub Actions uses this value automatically unless you override the optional `VIDEO_QUEUE` secret. Check that both startup logs report the same queue and database. Stop legacy consumers once the new services are running.
+
+The API checks for missed jobs every ten seconds. When a consumer is connected and the queue is empty, it republishes confirmed uploads still waiting for a claim after five minutes. Active processing uses a separate renewable lease. Existing messages on the legacy queue stay there. A database mismatch in the worker log means you should check the API and worker MongoDB settings and queue names.
 
 ## Developer flow
 
