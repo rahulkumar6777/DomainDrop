@@ -11,10 +11,6 @@ const requiredEnvs = [
     "VIDEO_BUCKET" , "RABBITMQ_URL", "VIDEO_TOKEN_SECRET"
 ]
 
-if (process.env.VIDEO_BUCKET) {
-    requiredEnvs.push("RABBITMQ_URL", "VIDEO_TOKEN_SECRET");
-}
-
 for (const env of requiredEnvs) {
     if (!process.env[env]) {
         throw new Error(`Missing required environment variable: ${env}`);
@@ -44,6 +40,9 @@ export const envs = {
     MINIO_ACCESS_KEY: process.env.MINIO_ACCESS_KEY,
     MINIO_SECRET_KEY: process.env.MINIO_SECRET_KEY,
     VIDEO_BUCKET: process.env.VIDEO_BUCKET,
+    VIDEO_QUEUE: process.env.VIDEO_QUEUE?.trim() || (
+        process.env.NODE_ENV === "production" ? "domaindrop.video.hls.prod" : "domaindrop.video.hls.dev"
+    ),
     RABBITMQ_URL: process.env.RABBITMQ_URL,
     VIDEO_TOKEN_SECRET: process.env.VIDEO_TOKEN_SECRET,
 }
